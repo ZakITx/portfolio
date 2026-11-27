@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Html, Text, useCursor, useTexture } from '@react-three/drei'
 import gsap from 'gsap'
 import * as THREE from 'three'
+import { Xdj } from './xdj'
 
 // All dimensions in metres. Hallway is z > 0, the room is z < 0, door wall at z = 0.
 export type View = 'door' | 'overview' | 'dj' | 'computer' | 'cv' | 'card'
@@ -32,7 +33,7 @@ const DESK_TOP = 0.75
 const CAMERA: Record<View, { pos: [number, number, number]; target: [number, number, number] }> = {
   door: { pos: [0, 1.6, 3.2], target: [0, 1.3, 0] },
   overview: { pos: [0, 1.7, -1.5], target: [0, 0.9, DESK_Z] },
-  dj: { pos: [-0.55, 1.35, -3.55], target: [-0.55, DESK_TOP, DESK_Z - 0.05] },
+  dj: { pos: [-0.55, 1.32, -3.72], target: [-0.55, DESK_TOP + 0.05, DESK_Z - 0.12] },
   computer: { pos: [0.6, 1.08, -3.96], target: [0.6, 1.08, DESK_Z - 0.18] },
   cv: { pos: [0.97, 1.28, -3.86], target: [0.97, DESK_TOP, -4.06] },
   card: { pos: [0.05, 1.0, -3.88], target: [0.05, DESK_TOP, -4.05] },
@@ -177,23 +178,6 @@ function Clickable({ item, position, view, setView, children }: { item: Item; po
   )
 }
 
-// Placeholder blocks, to be replaced by Blender models.
-function DjController() {
-  return (
-    <group>
-      <Box size={[0.95, 0.08, 0.45]} position={[0, 0.04, 0]} color="#2f3136" />
-      {[-0.32, 0.32].map((x) => (
-        <mesh key={x} position={[x, 0.09, 0.05]} castShadow>
-          <cylinderGeometry args={[0.1, 0.1, 0.02, 16]} />
-          {mat('#55585f')}
-        </mesh>
-      ))}
-      <Box size={[0.22, 0.13, 0.02]} position={[0, 0.14, -0.16]} rotation={[-0.4, 0, 0]} color="#6fb7d6" />
-      <Box size={[0.12, 0.012, 0.02]} position={[0, 0.085, 0.17]} color="#d9d9d9" />
-    </group>
-  )
-}
-
 // The screen shows a still of PasteurAIze; the screen recording plays (from the start, looped) while the computer is focused.
 function Computer({ playing }: { playing: boolean }) {
   const poster = useTexture(asset('pasteuraize-poster.jpg'), srgb)
@@ -257,7 +241,7 @@ export function Scene({ view, setView }: { view: View; setView: (v: View) => voi
       <Door open={view !== 'door'} onOpen={() => setView('overview')} />
       <Room />
       <Desk />
-      <Clickable item="dj" position={[-0.55, DESK_TOP, DESK_Z - 0.05]} view={view} setView={setView}><DjController /></Clickable>
+      <Clickable item="dj" position={[-0.55, DESK_TOP, DESK_Z - 0.1]} view={view} setView={setView}><Xdj spinning={view === 'dj'} /></Clickable>
       <Clickable item="computer" position={[0.6, DESK_TOP, DESK_Z - 0.2]} view={view} setView={setView}><Suspense fallback={null}><Computer playing={view === 'computer'} /></Suspense></Clickable>
       <Clickable item="cv" position={[0.97, DESK_TOP, -4.06]} view={view} setView={setView}><Suspense fallback={null}><Resume /></Suspense></Clickable>
       <Clickable item="card" position={[0.05, DESK_TOP, -4.05]} view={view} setView={setView}><BusinessCard /></Clickable>
