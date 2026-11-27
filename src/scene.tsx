@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Html, Text, useCursor } from '@react-three/drei'
+import gsap from 'gsap'
+import * as THREE from 'three'
+
+// All dimensions in metres. Hallway is z > 0, the room is z < 0, door wall at z = 0.
+export type View = 'door' | 'overview' | 'dj' | 'computer' | 'cv' | 'card'
+export type Item = Exclude<View, 'door' | 'overview'>
+
+export const ITEMS: Record<Item, { label: string; text: string }> = {
+  dj: { label: 'FindYourTracks', text: 'Identifies every track of a DJ set from a YouTube or SoundCloud link.' },
+  computer: { label: 'PasteurAIze', text: 'AI engineer at Institut Pasteur.' },
+  cv: { label: 'Résumé', text: 'Coming soon.' },
+  card: { label: 'Contact', text: 'Coming soon.' },
+}
+
+const DESK_Z = -4.3
+const DESK_TOP = 0.75
+
+const CAMERA: Record<View, { pos: [number, number, number]; target: [number, number, number] }> = {
+  door: { pos: [0, 1.6, 3.2], target: [0, 1.3, 0] },
+  overview: { pos: [0, 1.7, -1.5], target: [0, 0.9, DESK_Z] },
+  dj: { pos: [-0.55, 1.35, -3.55], target: [-0.55, DESK_TOP, DESK_Z - 0.05] },
+  computer: { pos: [0.6, 1.12, -3.55], target: [0.6, 1.08, DESK_Z - 0.2] },
+  cv: { pos: [0.97, 1.2, -3.8], target: [0.97, DESK_TOP, -4.06] },
+  card: { pos: [0.05, 1.0, -3.88], target: [0.05, DESK_TOP, -4.05] },
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const mat = (color: string) => <meshStandardMaterial color={color} flatShading roughness={0.85} />
+
+function Box({ size, position, color, ...rest }: { size: [number, number, number]; position: [number, number, number]; color: string; rotation?: [number, number, number] }) {
+  return (
+    <mesh position={position} castShadow receiveShadow {...rest}>
+      <boxGeometry args={size} />
+      {mat(color)}
+    </mesh>
+  )
+}
+
+function CameraRig({ view }: { view: View }) {
+  const camera = useThree((s) => s.camera)
+  const target = useRef(new THREE.Vector3(...CAMERA.door.target))
+  const prev = useRef<View>('door')
+
+  useEffect(() => {
+    const from = prev.current
+    prev.current = view
+    if (from === view) return
+    const k = reducedMotion() ? 0 : 1
+    const { pos, target: t } = CAMERA[view]
+    const look = target.current
+    const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' } })
+    // Pass through the doorway when entering or leaving, so the camera never clips the wall.
+    if (from === 'door' || view === 'door') {
+      tl.to(camera.position, { x: 0, y: 1.6, z: from === 'door' ? -0.6 : 0.6, duration: 1.4 * k, delay: from === 'door' ? 0.5 * k : 0 })
+    }
+    tl.to(camera.position, { x: pos[0], y: pos[1], z: pos[2], duration: 1.2 * k })
+    gsap.to(look, { x: t[0], y: t[1], z: t[2], duration: tl.duration() || 0, ease: 'power2.inOut' })
+    return () => {
+      tl.kill()
+      gsap.killTweensOf(look)
+    }
+  }, [view, camera])
+
+  useFrame(() => camera.lookAt(target.current))
+  return null
+}
+
+function Door({ open, onOpen }: { open: boolean; onOpen: () => void }) {
+  const hinge = useRef<THREE.Group>(null)
+  const [hover, setHover] = useState(false)
+  useCursor(hover && !open)
+
+  useEffect(() => {
+    if (!hinge.current) return
+    const tween = gsap.to(hinge.current.rotation, { y: open ? 1.75 : 0, duration: reducedMotion() ? 0 : 1.2, ease: 'power2.inOut', delay: open ? 0 : 1.2 })
+    return () => { tween.kill() }
+  }, [open])
+
+  return (
+    <group ref={hinge} position={[-0.45, 0, 0]}>
+      <group
+        position={[0.45, 1.05, 0]}
+        onClick={(e) => { e.stopPropagation(); if (!open) onOpen() }}
+        onPointerOver={() => setHover(true)}
+        onPointerOut={() => setHover(false)}
+      >
+        <Box size={[0.9, 2.1, 0.05]} position={[0, 0, 0]} color={hover && !open ? '#8fb8b2' : '#7fa6a1'} />
+        <Box size={[0.38, 0.1, 0.01]} position={[0, 0.35, 0.03]} color="#e9d8b4" />
+        <Text position={[0, 0.35, 0.04]} fontSize={0.045} color="#4a3b2f" anchorX="center" anchorY="middle">
+          Zakary Azmani
+        </Text>
+        <mesh position={[0.36, -0.05, 0.05]} castShadow>
+          <sphereGeometry args={[0.035, 8, 6]} />
+          {mat('#d4a64a')}
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+function Hallway() {
+  return (
+    <group>
+      <Box size={[3, 0.02, 4]} position={[0, -0.01, 2]} color="#b9a99a" />
+      <Box size={[0.7, 0.01, 0.45]} position={[0, 0.005, 0.4]} color="#c46a4f" />
+      {/* Door wall: left, right and lintel around a 0.9 m × 2.1 m opening */}
+      <Box size={[2.55, 2.8, 0.15]} position={[-1.725, 1.4, 0]} color="#efe2d2" />
+      <Box size={[2.55, 2.8, 0.15]} position={[1.725, 1.4, 0]} color="#efe2d2" />
+      <Box size={[0.9, 0.7, 0.15]} position={[0, 2.45, 0]} color="#efe2d2" />
+      <Box size={[0.15, 2.8, 4]} position={[-1.5, 1.4, 2]} color="#e6d3c0" />
+      <Box size={[0.15, 2.8, 4]} position={[1.5, 1.4, 2]} color="#e6d3c0" />
+      <pointLight position={[0, 2.5, 1.8]} intensity={4} distance={6} color="#ffd8a8" />
+    </group>
+  )
+}
+
+function Room() {
+  return (
+    <group>
+      <Box size={[6, 0.02, 5]} position={[0, -0.01, -2.5]} color="#c89b7b" />
+      <Box size={[6, 0.02, 5]} position={[0, 2.81, -2.5]} color="#f6ede3" />
+      <Box size={[6, 2.8, 0.15]} position={[0, 1.4, -5]} color="#f2dccb" />
+      <Box size={[0.15, 2.8, 5]} position={[-3, 1.4, -2.5]} color="#ead2bf" />
+      <Box size={[0.15, 2.8, 5]} position={[3, 1.4, -2.5]} color="#ead2bf" />
+      <Box size={[2.6, 0.01, 1.8]} position={[0, 0.005, -3.6]} color="#9fb4a3" />
+    </group>
+  )
+}
+
+function Desk() {
+  const legs: [number, number][] = [[-1.05, -0.35], [1.05, -0.35], [-1.05, 0.35], [1.05, 0.35]]
+  return (
+    <group position={[0, 0, DESK_Z]}>
+      <Box size={[2.2, 0.05, 0.8]} position={[0, DESK_TOP - 0.025, 0]} color="#8d6e63" />
+      {legs.map(([x, z]) => (
+        <Box key={`${x}${z}`} size={[0.05, DESK_TOP - 0.05, 0.05]} position={[x, (DESK_TOP - 0.05) / 2, z]} color="#5d4037" />
+      ))}
+    </group>
+  )
+}
+
+// Clickable desk object: hover highlight + label, click focuses the camera on it.
+function Clickable({ item, position, view, setView, children }: { item: Item; position: [number, number, number]; view: View; setView: (v: View) => void; children: ReactNode }) {
+  const [hover, setHover] = useState(false)
+  const active = view !== 'door' && view !== item
+  useCursor(hover && active)
+  return (
+    <group
+      position={position}
+      onClick={(e) => { e.stopPropagation(); if (active) setView(item) }}
+      onPointerOver={(e) => { e.stopPropagation(); setHover(true) }}
+      onPointerOut={() => setHover(false)}
+      scale={hover && active ? 1.03 : 1}
+    >
+      {children}
+      {hover && active && (
+        <Html center position={[0, 0.35, 0]} className="tag">{ITEMS[item].label}</Html>
+      )}
+    </group>
+  )
+}
+
+// Placeholder blocks, to be replaced by Blender models.
+function DjController() {
+  return (
+    <group>
+      <Box size={[0.95, 0.08, 0.45]} position={[0, 0.04, 0]} color="#2f3136" />
+      {[-0.32, 0.32].map((x) => (
+        <mesh key={x} position={[x, 0.09, 0.05]} castShadow>
+          <cylinderGeometry args={[0.1, 0.1, 0.02, 16]} />
+          {mat('#55585f')}
+        </mesh>
+      ))}
+      <Box size={[0.22, 0.13, 0.02]} position={[0, 0.14, -0.16]} rotation={[-0.4, 0, 0]} color="#6fb7d6" />
+      <Box size={[0.12, 0.012, 0.02]} position={[0, 0.085, 0.17]} color="#d9d9d9" />
+    </group>
+  )
+}
+
+function Computer() {
+  return (
+    <group>
+      <Box size={[0.2, 0.01, 0.15]} position={[0, 0.005, 0]} color="#3a3a3a" />
+      <Box size={[0.04, 0.2, 0.04]} position={[0, 0.1, -0.02]} color="#3a3a3a" />
+      <Box size={[0.62, 0.37, 0.03]} position={[0, 0.33, 0]} color="#2b2b2b" />
+      <Box size={[0.58, 0.33, 0.005]} position={[0, 0.33, 0.017]} color="#1d2b3a" />
+      <Box size={[0.42, 0.015, 0.13]} position={[0, 0.008, 0.3]} color="#e8e2d8" />
+    </group>
+  )
+}
+
+function Resume() {
+  return <Box size={[0.21, 0.002, 0.297]} position={[0, 0.001, 0]} rotation={[0, -0.15, 0]} color="#fbf8f1" />
+}
+
+function BusinessCard() {
+  return <Box size={[0.085, 0.003, 0.055]} position={[0, 0.002, 0]} rotation={[0, 0.2, 0]} color="#e9d8b4" />
+}
+
+export function Scene({ view, setView }: { view: View; setView: (v: View) => void }) {
+  return (
+    <>
+      <color attach="background" args={['#2b2420']} />
+      <hemisphereLight args={['#fff1e0', '#8a6f5a', 1.2]} />
+      <pointLight position={[0, 2.4, -3.6]} intensity={8} distance={8} color="#ffcf9a" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.001} />
+      <CameraRig view={view} />
+      <Hallway />
+      <Door open={view !== 'door'} onOpen={() => setView('overview')} />
+      <Room />
+      <Desk />
+      <Clickable item="dj" position={[-0.55, DESK_TOP, DESK_Z - 0.05]} view={view} setView={setView}><DjController /></Clickable>
+      <Clickable item="computer" position={[0.6, DESK_TOP, DESK_Z - 0.2]} view={view} setView={setView}><Computer /></Clickable>
+      <Clickable item="cv" position={[0.97, DESK_TOP, -4.06]} view={view} setView={setView}><Resume /></Clickable>
+      <Clickable item="card" position={[0.05, DESK_TOP, -4.05]} view={view} setView={setView}><BusinessCard /></Clickable>
+    </>
+  )
+}

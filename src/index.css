@@ -1,0 +1,90 @@
+:root {
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: #fbf3e8;
+  background: #2b2420;
+}
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid rgb(251 243 232 / 0.35);
+  border-radius: 999px;
+  background: rgb(43 36 32 / 0.55);
+  backdrop-filter: blur(6px);
+  padding: 0.55rem 1.1rem;
+}
+
+button:hover, button:focus-visible {
+  background: rgb(43 36 32 / 0.8);
+}
+
+.title {
+  position: fixed;
+  top: 1.5rem;
+  left: 1.75rem;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.4);
+}
+
+.title h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+.title p {
+  margin: 0.1rem 0 0;
+  opacity: 0.8;
+}
+
+.hint {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.back {
+  position: fixed;
+  top: 1.5rem;
+  right: 1.75rem;
+}
+
+.panel {
+  position: fixed;
+  bottom: 2rem;
+  left: 1.75rem;
+  max-width: 22rem;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  background: rgb(43 36 32 / 0.7);
+  backdrop-filter: blur(8px);
+}
+
+.panel h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+}
+
+.panel p {
+  margin: 0;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.tag {
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(43 36 32 / 0.75);
+  color: #fbf3e8;
+}
