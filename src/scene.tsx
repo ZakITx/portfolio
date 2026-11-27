@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Html, Text, useCursor } from '@react-three/drei'
+import { Html, Text, useCursor, useTexture } from '@react-three/drei'
 import gsap from 'gsap'
 import * as THREE from 'three'
 
@@ -9,10 +9,20 @@ import * as THREE from 'three'
 export type View = 'door' | 'overview' | 'dj' | 'computer' | 'cv' | 'card'
 export type Item = Exclude<View, 'door' | 'overview'>
 
-export const ITEMS: Record<Item, { label: string; text: string }> = {
+// Files in public/, resolved against the GitHub Pages sub-path.
+const asset = (file: string) => import.meta.env.BASE_URL + file
+
+export const ITEMS: Record<Item, { label: string; text: string; link?: { href: string; label: string } }> = {
   dj: { label: 'FindYourTracks', text: 'Identifies every track of a DJ set from a YouTube or SoundCloud link.' },
-  computer: { label: 'PasteurAIze', text: 'AI engineer at Institut Pasteur.' },
-  cv: { label: 'Résumé', text: 'Coming soon.' },
+  computer: {
+    label: 'PasteurAIze',
+    text: 'Since February 2026 I have been building PasteurAIze at Institut Pasteur: an agentic platform that helps research teams analyse biomedical data. Multi-agent orchestration with PydanticAI, RAG and text-to-SQL pipelines, sandboxed code execution.',
+  },
+  cv: {
+    label: 'Résumé',
+    text: 'AI Engineer: generative AI, agentic systems and data platforms.',
+    link: { href: asset('Zakary_Azmani_CV.pdf'), label: 'Open the résumé (PDF)' },
+  },
   card: { label: 'Contact', text: 'Coming soon.' },
 }
 
@@ -23,10 +33,12 @@ const CAMERA: Record<View, { pos: [number, number, number]; target: [number, num
   door: { pos: [0, 1.6, 3.2], target: [0, 1.3, 0] },
   overview: { pos: [0, 1.7, -1.5], target: [0, 0.9, DESK_Z] },
   dj: { pos: [-0.55, 1.35, -3.55], target: [-0.55, DESK_TOP, DESK_Z - 0.05] },
-  computer: { pos: [0.6, 1.12, -3.55], target: [0.6, 1.08, DESK_Z - 0.2] },
-  cv: { pos: [0.97, 1.2, -3.8], target: [0.97, DESK_TOP, -4.06] },
+  computer: { pos: [0.6, 1.08, -3.96], target: [0.6, 1.08, DESK_Z - 0.18] },
+  cv: { pos: [0.97, 1.28, -3.86], target: [0.97, DESK_TOP, -4.06] },
   card: { pos: [0.05, 1.0, -3.88], target: [0.05, DESK_TOP, -4.05] },
 }
+
+const srgb = (t: THREE.Texture | THREE.Texture[]) => [t].flat().forEach((x) => (x.colorSpace = THREE.SRGBColorSpace))
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -182,20 +194,52 @@ function DjController() {
   )
 }
 
-function Computer() {
+// The screen shows a still of PasteurAIze; the screen recording plays (from the start, looped) while the computer is focused.
+function Computer({ playing }: { playing: boolean }) {
+  const poster = useTexture(asset('pasteuraize-poster.jpg'), srgb)
+  const video = useMemo(
+    () => Object.assign(document.createElement('video'), { src: asset('pasteuraize.mp4'), muted: true, defaultMuted: true, loop: true, playsInline: true, preload: 'none' }),
+    [],
+  )
+  const videoTexture = useMemo(() => Object.assign(new THREE.VideoTexture(video), { colorSpace: THREE.SRGBColorSpace }), [video])
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    if (!playing) return
+    const onPlaying = () => setReady(true)
+    video.addEventListener('playing', onPlaying)
+    video.currentTime = 0
+    video.play().catch(() => {})
+    return () => {
+      video.removeEventListener('playing', onPlaying)
+      video.pause()
+      setReady(false)
+    }
+  }, [playing, video])
+
   return (
     <group>
       <Box size={[0.2, 0.01, 0.15]} position={[0, 0.005, 0]} color="#3a3a3a" />
       <Box size={[0.04, 0.2, 0.04]} position={[0, 0.1, -0.02]} color="#3a3a3a" />
-      <Box size={[0.62, 0.37, 0.03]} position={[0, 0.33, 0]} color="#2b2b2b" />
-      <Box size={[0.58, 0.33, 0.005]} position={[0, 0.33, 0.017]} color="#1d2b3a" />
+      <Box size={[0.64, 0.357, 0.03]} position={[0, 0.33, 0]} color="#2b2b2b" />
+      {/* 0.6 × 0.317 m matches the recording's 1600 × 846 aspect ratio */}
+      <mesh position={[0, 0.33, 0.016]}>
+        <planeGeometry args={[0.6, 0.317]} />
+        <meshBasicMaterial map={ready ? videoTexture : poster} toneMapped={false} />
+      </mesh>
       <Box size={[0.42, 0.015, 0.13]} position={[0, 0.008, 0.3]} color="#e8e2d8" />
     </group>
   )
 }
 
 function Resume() {
-  return <Box size={[0.21, 0.002, 0.297]} position={[0, 0.001, 0]} rotation={[0, -0.15, 0]} color="#fbf8f1" />
+  const page = useTexture(asset('cv-page.jpg'), srgb)
+  return (
+    <mesh position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, -0.15]} receiveShadow>
+      <planeGeometry args={[0.21, 0.297]} />
+      <meshStandardMaterial map={page} roughness={0.9} />
+    </mesh>
+  )
 }
 
 function BusinessCard() {
@@ -214,8 +258,8 @@ export function Scene({ view, setView }: { view: View; setView: (v: View) => voi
       <Room />
       <Desk />
       <Clickable item="dj" position={[-0.55, DESK_TOP, DESK_Z - 0.05]} view={view} setView={setView}><DjController /></Clickable>
-      <Clickable item="computer" position={[0.6, DESK_TOP, DESK_Z - 0.2]} view={view} setView={setView}><Computer /></Clickable>
-      <Clickable item="cv" position={[0.97, DESK_TOP, -4.06]} view={view} setView={setView}><Resume /></Clickable>
+      <Clickable item="computer" position={[0.6, DESK_TOP, DESK_Z - 0.2]} view={view} setView={setView}><Suspense fallback={null}><Computer playing={view === 'computer'} /></Suspense></Clickable>
+      <Clickable item="cv" position={[0.97, DESK_TOP, -4.06]} view={view} setView={setView}><Suspense fallback={null}><Resume /></Suspense></Clickable>
       <Clickable item="card" position={[0.05, DESK_TOP, -4.05]} view={view} setView={setView}><BusinessCard /></Clickable>
     </>
   )

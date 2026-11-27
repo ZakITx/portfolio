@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ITEMS, Scene } from './scene'
 import type { Item, View } from './scene'
@@ -18,7 +18,9 @@ export default function App() {
   return (
     <>
       <Canvas shadows dpr={[1, 2]} camera={{ fov: 50, position: [0, 1.6, 3.2], near: 0.05, far: 50 }}>
-        <Scene view={view} setView={setView} />
+        <Suspense fallback={null}>
+          <Scene view={view} setView={setView} />
+        </Suspense>
       </Canvas>
 
       <header className="title">
@@ -38,6 +40,9 @@ export default function App() {
         <aside className="panel">
           <h2>{item.label}</h2>
           <p>{item.text}</p>
+          {item.link && (
+            <a className="panel-link" href={item.link.href} target="_blank" rel="noreferrer">{item.link.label} ↗</a>
+          )}
         </aside>
       )}
     </>
