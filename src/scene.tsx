@@ -13,8 +13,16 @@ export type Item = Exclude<View, 'door' | 'overview'>
 // Files in public/, resolved against the GitHub Pages sub-path.
 const asset = (file: string) => import.meta.env.BASE_URL + file
 
-export const ITEMS: Record<Item, { label: string; text: string; link?: { href: string; label: string } }> = {
-  dj: { label: 'FindYourTracks', text: 'Identifies every track of a DJ set from a YouTube or SoundCloud link.' },
+const EMAIL = 'zakary.azmani@icloud.com'
+const LINKEDIN = 'https://www.linkedin.com/in/zakary-azmani-a5222a265/'
+
+type Link = { href: string; label: string }
+export const ITEMS: Record<Item, { label: string; text: string; links?: Link[] }> = {
+  dj: {
+    label: 'FindYourTracks',
+    text: 'Identifies every track of a DJ set from a YouTube or SoundCloud link.',
+    links: [{ href: 'https://github.com/ZakITx/FindYourTracks', label: 'View the code on GitHub' }],
+  },
   computer: {
     label: 'PasteurAIze',
     text: 'Since February 2026 I have been building PasteurAIze at Institut Pasteur: an agentic platform that helps research teams analyse biomedical data. Multi-agent orchestration with PydanticAI, RAG and text-to-SQL pipelines, sandboxed code execution.',
@@ -22,9 +30,16 @@ export const ITEMS: Record<Item, { label: string; text: string; link?: { href: s
   cv: {
     label: 'Résumé',
     text: 'AI Engineer: generative AI, agentic systems and data platforms.',
-    link: { href: asset('Zakary_Azmani_CV.pdf'), label: 'Open the résumé (PDF)' },
+    links: [{ href: asset('Zakary_Azmani_CV.pdf'), label: 'Open the résumé (PDF)' }],
   },
-  card: { label: 'Contact', text: 'Coming soon.' },
+  card: {
+    label: 'Contact',
+    text: 'Happy to talk about AI engineering, agents and data platforms.',
+    links: [
+      { href: `mailto:${EMAIL}`, label: EMAIL },
+      { href: LINKEDIN, label: 'LinkedIn' },
+    ],
+  },
 }
 
 const DESK_Z = -4.3
@@ -36,7 +51,7 @@ const CAMERA: Record<View, { pos: [number, number, number]; target: [number, num
   dj: { pos: [-0.55, 1.32, -3.72], target: [-0.55, DESK_TOP + 0.05, DESK_Z - 0.12] },
   computer: { pos: [0.6, 1.08, -3.96], target: [0.6, 1.08, DESK_Z - 0.18] },
   cv: { pos: [0.97, 1.28, -3.86], target: [0.97, DESK_TOP, -4.06] },
-  card: { pos: [0.05, 1.0, -3.88], target: [0.05, DESK_TOP, -4.05] },
+  card: { pos: [0.05, 0.93, -3.94], target: [0.05, DESK_TOP, -4.05] },
 }
 
 const srgb = (t: THREE.Texture | THREE.Texture[]) => [t].flat().forEach((x) => (x.colorSpace = THREE.SRGBColorSpace))
@@ -226,8 +241,43 @@ function Resume() {
   )
 }
 
+// 85 × 55 mm card; the printed face is a canvas texture (10 px per mm), no font download needed.
+function useCardTexture() {
+  return useMemo(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 850, height: 550 })
+    const g = canvas.getContext('2d')!
+    g.fillStyle = '#f3e6c9'
+    g.fillRect(0, 0, 850, 550)
+    g.fillStyle = '#c46a4f'
+    g.fillRect(60, 200, 90, 6)
+    g.fillStyle = '#3b2f26'
+    g.font = '600 64px system-ui, sans-serif'
+    g.fillText('Zakary Azmani', 60, 160)
+    g.font = '36px system-ui, sans-serif'
+    g.fillStyle = '#6b5646'
+    g.fillText('AI Engineer', 60, 260)
+    g.font = '34px system-ui, sans-serif'
+    g.fillStyle = '#3b2f26'
+    g.fillText(EMAIL, 60, 410)
+    g.fillText('linkedin.com/in/zakary-azmani', 60, 470)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 8
+    return texture
+  }, [])
+}
+
 function BusinessCard() {
-  return <Box size={[0.085, 0.003, 0.055]} position={[0, 0.002, 0]} rotation={[0, 0.2, 0]} color="#e9d8b4" />
+  const face = useCardTexture()
+  return (
+    <group rotation={[0, 0.2, 0]}>
+      <Box size={[0.085, 0.003, 0.055]} position={[0, 0.0015, 0]} color="#e9d8b4" />
+      <mesh position={[0, 0.0031, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[0.085, 0.055]} />
+        <meshStandardMaterial map={face} roughness={0.9} />
+      </mesh>
+    </group>
+  )
 }
 
 export function Scene({ view, setView }: { view: View; setView: (v: View) => void }) {

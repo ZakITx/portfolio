@@ -80,8 +80,9 @@ button:hover, button:focus-visible {
 }
 
 .panel-link {
-  display: inline-block;
-  margin-top: 0.75rem;
+  display: block;
+  width: fit-content;
+  margin-top: 0.6rem;
   color: #ffd8a8;
 }
 

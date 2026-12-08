@@ -40,9 +40,11 @@ export default function App() {
         <aside className="panel">
           <h2>{item.label}</h2>
           <p>{item.text}</p>
-          {item.link && (
-            <a className="panel-link" href={item.link.href} target="_blank" rel="noreferrer">{item.link.label} ↗</a>
-          )}
+          {item.links?.map((l) => (
+            <a key={l.href} className="panel-link" href={l.href} {...(l.href.startsWith('mailto:') ? {} : { target: '_blank', rel: 'noreferrer' })}>
+              {l.label}{l.href.startsWith('mailto:') ? '' : ' ↗'}
+            </a>
+          ))}
         </aside>
       )}
     </>
